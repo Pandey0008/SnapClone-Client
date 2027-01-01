@@ -20,8 +20,8 @@ const CameraView = forwardRef(({ onCapture, filterKey }, ref) => {
           width: 1280,
           height: 720,
         }}
-        mirrored
         className="w-full h-full object-cover"
+        style={{ transform: 'scaleX(-1)' }}
       />
 
       {/* Filter Overlay Placeholder */}
