@@ -64,7 +64,7 @@ const { fromChat, roomId, recipientId } = location.state || {};
   };
 
   return (
-    <div className="relative w-full h-screen bg-black overflow-hidden">
+    <div className="fixed inset-0 h-dvh w-full bg-black overflow-hidden">
       {/* Camera Feed */}
       <CameraView
         key={facingMode}
@@ -77,7 +77,10 @@ const { fromChat, roomId, recipientId } = location.state || {};
       />
 
       {/* Top Bar */}
-      <div className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-6 pt-12">
+      <div
+        className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-6"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 2rem)' }}
+      >
         <button
           onClick={() => navigate('/chat')}
           className="p-3 bg-black/40 backdrop-blur rounded-full"
@@ -128,7 +131,10 @@ const { fromChat, roomId, recipientId } = location.state || {};
       />
 
       {/* Shutter Button */}
-      <div className="absolute bottom-12 left-1/2 -translate-x-1/2 z-30">
+      <div
+        className="absolute left-1/2 -translate-x-1/2 z-30"
+        style={{ bottom: 'calc(4.25rem + env(safe-area-inset-bottom) + 1rem)' }}
+      >
         <div
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}

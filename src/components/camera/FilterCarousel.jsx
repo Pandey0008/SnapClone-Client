@@ -10,7 +10,10 @@ const filters = [
 
 const FilterCarousel = memo(({ selected, onSelect }) => {
   return (
-    <div className="absolute bottom-28 left-0 right-0 z-20 overflow-x-auto hide-scroll">
+    <div
+      className="absolute left-0 right-0 z-20 overflow-x-auto hide-scroll"
+      style={{ bottom: 'calc(4.25rem + env(safe-area-inset-bottom) + 7.5rem)' }}
+    >
       <div className="flex gap-4 px-6 pb-4">
         {filters.map((filter) => (
           <div

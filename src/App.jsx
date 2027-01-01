@@ -47,6 +47,7 @@ function AppContent() {
   }, [callSessionRestored, callStatus, isAuthenticated, location.pathname, navigate]);
 
   const fromChat = location.state?.fromChat;
+  const isCameraScreen = location.pathname === '/camera';
 
   // Main tab routes where bottom bar should appear
   const mainTabRoutes = ['/camera', '/chat', '/stories', '/discover', '/profile'];
@@ -66,7 +67,7 @@ function AppContent() {
   }
 
   return (
-    <div className="relative min-h-screen bg-snap-dark text-white">
+    <div className={`relative ${isCameraScreen ? 'h-dvh overflow-hidden' : 'min-h-screen'} bg-snap-dark text-white`}>
       {/* Global incoming call handler - shows modal across entire app */}
       <IncomingCallHandler />
 
