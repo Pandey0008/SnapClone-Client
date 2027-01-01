@@ -14,7 +14,6 @@ const VideoCallView = memo(({
 }) => {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
-  const localFacingMode = localStream?.getVideoTracks()[0]?.getSettings().facingMode;
 
   // Set srcObject on video elements
   useEffect(() => {
@@ -47,7 +46,6 @@ const VideoCallView = memo(({
           playsInline
           muted
           className="w-full h-full object-cover"
-          style={localFacingMode === 'user' ? { transform: 'scaleX(-1)' } : undefined}
         />
         {isCameraOff && (
           <div className="absolute inset-0 bg-black/80 flex items-center justify-center">
