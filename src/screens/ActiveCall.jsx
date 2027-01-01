@@ -29,6 +29,9 @@ const ActiveCall = () => {
   const [remoteStream, setRemoteStream] = useState(null);
   const [error, setError] = useState(null);
   const [isReconnecting, setIsReconnecting] = useState(false);
+  const [isSwitchingCamera, setIsSwitchingCamera] = useState(false);
+  const [cameraSwitchError, setCameraSwitchError] = useState('');
+  const [isFrontCamera, setIsFrontCamera] = useState(rtc.constraints.video.facingMode === 'user');
   const durationIntervalRef = useRef(null);
   const initializedRef = useRef(false);
   const endedRef = useRef(false);
@@ -71,6 +74,23 @@ const ActiveCall = () => {
     dispatch(endCall());
     dispatch(clearIncomingCall());
     setCallState('ended');
+  };
+
+  const handleSwitchCamera = async () => {
+    if (isSwitchingCamera) return;
+
+    setIsSwitchingCamera(true);
+    setCameraSwitchError('');
+    try {
+      const stream = await rtc.switchCamera();
+      setLocalStream(stream);
+      setIsFrontCamera(rtc.constraints.video.facingMode === 'user');
+    } catch (err) {
+      console.error('Unable to switch video-call camera:', err);
+      setCameraSwitchError('Could not switch cameras. Check camera permissions and try again.');
+    } finally {
+      setIsSwitchingCamera(false);
+    }
   };
 
   useEffect(() => {
@@ -376,9 +396,13 @@ const ActiveCall = () => {
       isReconnecting={isReconnecting}
       isMuted={isMuted}
       isCameraOff={isCameraOff}
+      isFrontCamera={isFrontCamera}
+      isSwitchingCamera={isSwitchingCamera}
+      cameraSwitchError={cameraSwitchError}
       duration={duration}
       onMute={() => { rtc.toggleAudio(isMuted); dispatch(setMuted(!isMuted)); }}
       onCameraToggle={() => { rtc.toggleVideo(isCameraOff); dispatch(setCameraOff(!isCameraOff)); }}
+      onSwitchCamera={handleSwitchCamera}
       onEnd={() => handleEndCall.current(true)}
       onSpeaker={() => alert('Speaker toggled')}
     />

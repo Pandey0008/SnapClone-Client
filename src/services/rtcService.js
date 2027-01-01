@@ -148,32 +148,52 @@ class RTCConnection {
    * Switch camera
    */
   async switchCamera() {
+    const currentStream = this.localStream;
+    if (!currentStream) {
+      throw new Error('Cannot switch cameras without an active local stream.');
+    }
+
+    const currentVideoTrack = currentStream.getVideoTracks()[0];
+    const nextFacingMode = this.constraints.video.facingMode === 'user' ? 'environment' : 'user';
+    let nextVideoTrack;
+
     try {
-      const constraints = {
-        ...this.constraints,
+      const nextStream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
         video: {
           ...this.constraints.video,
-          facingMode: this.constraints.video.facingMode === 'user' ? 'environment' : 'user'
+          facingMode: { exact: nextFacingMode }
         }
-      };
+      });
+      nextVideoTrack = nextStream.getVideoTracks()[0];
 
-      const newStream = await navigator.mediaDevices.getUserMedia(constraints);
-      const videoTrack = newStream.getVideoTracks()[0];
-      
-      if (this.peerConnection) {
-        const sender = this.peerConnection.getSenders().find((s) => s.track?.kind === 'video');
-        if (sender) {
-          await sender.replaceTrack(videoTrack);
-        }
+      if (!nextVideoTrack) {
+        throw new Error('The selected camera did not provide a video track.');
       }
 
-      // Update local stream
-      this.localStream.getVideoTracks()[0].stop();
-      this.constraints.video.facingMode = constraints.video.facingMode;
-      this.localStream = newStream;
+      if (this.localStream !== currentStream) {
+        throw new Error('The call ended while switching cameras.');
+      }
 
-      return this.localStream;
+      nextVideoTrack.enabled = currentVideoTrack?.enabled ?? true;
+      const updatedStream = new MediaStream([
+        ...currentStream.getAudioTracks(),
+        nextVideoTrack
+      ]);
+      const videoSender = this.peerConnection?.getSenders().find((sender) => sender.track?.kind === 'video');
+
+      if (videoSender) {
+        await videoSender.replaceTrack(nextVideoTrack);
+      } else if (this.peerConnection) {
+        this.peerConnection.addTrack(nextVideoTrack, updatedStream);
+      }
+
+      currentVideoTrack?.stop();
+      this.constraints.video.facingMode = nextFacingMode;
+      this.localStream = updatedStream;
+      return updatedStream;
     } catch (error) {
+      nextVideoTrack?.stop();
       console.error('Error switching camera:', error);
       throw error;
     }

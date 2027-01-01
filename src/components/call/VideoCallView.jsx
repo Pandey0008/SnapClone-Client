@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from 'react';
-import { Mic, MicOff, Video, VideoOff, PhoneOff, Volume2 } from 'lucide-react';
+import { Mic, MicOff, Video, VideoOff, PhoneOff, Volume2, RotateCw } from 'lucide-react';
 
 const VideoCallView = memo(({
   localStream,
@@ -7,9 +7,13 @@ const VideoCallView = memo(({
   isReconnecting,
   isMuted,
   isCameraOff,
+  isFrontCamera,
+  isSwitchingCamera,
+  cameraSwitchError,
   duration,
   onMute,
   onCameraToggle,
+  onSwitchCamera,
   onEnd,
   onSpeaker
 }) => {
@@ -53,7 +57,7 @@ const VideoCallView = memo(({
           playsInline
           muted
           className="w-full h-full object-cover"
-          style={{ transform: 'scaleX(-1)' }}
+          style={{ transform: isFrontCamera ? 'scaleX(-1)' : 'none' }}
         />
         {isCameraOff && (
           <div className="absolute inset-0 bg-black/80 flex items-center justify-center">
@@ -69,31 +73,50 @@ const VideoCallView = memo(({
       </div>
 
       {/* Controls */}
-      <div className="absolute bottom-12 left-1/2 -translate-x-1/2 flex gap-6">
+      {cameraSwitchError && (
+        <div className="absolute bottom-28 left-1/2 -translate-x-1/2 z-10 rounded-lg bg-black/75 px-4 py-2 text-center text-sm text-white">
+          {cameraSwitchError}
+        </div>
+      )}
+      <div className="absolute bottom-12 left-1/2 -translate-x-1/2 flex gap-2">
         <button
           onClick={onMute}
-          className={`w-16 h-16 rounded-full flex items-center justify-center ${isMuted ? 'bg-call-red' : 'bg-snap-darkMid'}`}
+          className={`w-14 h-14 rounded-full flex items-center justify-center ${isMuted ? 'bg-call-red' : 'bg-snap-darkMid'}`}
+          aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
         >
           {isMuted ? <MicOff size={28} /> : <Mic size={28} />}
         </button>
 
         <button
           onClick={onCameraToggle}
-          className={`w-16 h-16 rounded-full flex items-center justify-center ${isCameraOff ? 'bg-call-red' : 'bg-snap-darkMid'}`}
+          className={`w-14 h-14 rounded-full flex items-center justify-center ${isCameraOff ? 'bg-call-red' : 'bg-snap-darkMid'}`}
+          aria-label={isCameraOff ? 'Turn camera on' : 'Turn camera off'}
         >
           {isCameraOff ? <VideoOff size={28} /> : <Video size={28} />}
         </button>
 
         <button
+          onClick={onSwitchCamera}
+          disabled={isSwitchingCamera}
+          className="w-14 h-14 rounded-full bg-snap-darkMid flex items-center justify-center disabled:opacity-50"
+          aria-label="Switch camera"
+          title="Switch camera"
+        >
+          <RotateCw size={24} className={isSwitchingCamera ? 'animate-spin' : ''} />
+        </button>
+
+        <button
           onClick={onEnd}
-          className="w-16 h-16 bg-call-red rounded-full flex items-center justify-center"
+          className="w-14 h-14 bg-call-red rounded-full flex items-center justify-center"
+          aria-label="End call"
         >
           <PhoneOff size={28} />
         </button>
 
         <button
           onClick={onSpeaker}
-          className="w-16 h-16 bg-snap-darkMid rounded-full flex items-center justify-center"
+          className="w-14 h-14 bg-snap-darkMid rounded-full flex items-center justify-center"
+          aria-label="Toggle speaker"
         >
           <Volume2 size={28} />
         </button>
