@@ -4,6 +4,7 @@ import { Mic, MicOff, Video, VideoOff, PhoneOff, Volume2 } from 'lucide-react';
 const VideoCallView = memo(({
   localStream,
   remoteStream,
+  isReconnecting,
   isMuted,
   isCameraOff,
   duration,
@@ -38,6 +39,11 @@ const VideoCallView = memo(({
         className="absolute inset-0 w-full h-full object-cover"
         style={{ transform: 'scaleX(-1)' }}
       />
+      {isReconnecting && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-10 rounded-full bg-black/70 px-4 py-2 text-sm text-white">
+          Reconnecting call...
+        </div>
+      )}
 
       {/* Self PiP */}
       <div className="absolute top-6 right-6 w-28 h-40 bg-black rounded-3xl overflow-hidden border-4 border-snap-yellow shadow-2xl">

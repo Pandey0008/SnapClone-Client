@@ -10,13 +10,17 @@ import {
   clearSuggestions,
 } from "../redux/slices/chatSlice";
 import { useSocket, joinRoom, getSocket } from "../redux/socketHook";
-import { startCall } from "../redux/slices/callSlice";
+import { endCall, setCallActive, startCall } from "../redux/slices/callSlice";
 import MessageBubble from "../components/chat/MessageBubble";
 import TypingIndicator from "../components/chat/TypingIndicator";
 import ChatInput from "../components/chat/ChatInput";
 import Avatar from "../components/common/Avatar";
 import { Phone, Video } from "lucide-react";
 
+const createCallId = () => (
+  globalThis.crypto?.randomUUID?.() ||
+  `${Date.now()}-${Math.random().toString(36).slice(2)}`
+);
 
 const ChatThread = () => {
   const { roomId } = useParams();
@@ -34,7 +38,7 @@ const ChatThread = () => {
   const [fromChat, setFromChat] = useState(false);
   const [callPending, setCallPending] = useState(false); // waiting for other person to accept
 
-  useSocket(user);
+  const socket = useSocket(user);
 
   const conversation = conversations.find((c) => c.roomId === roomId);
   const peer = conversation?.peer;
@@ -48,22 +52,24 @@ const ChatThread = () => {
 
   // Listen for call-accepted / call-rejected from remote peer
   useEffect(() => {
-    const socket = getSocket();
     if (!socket) return;
 
-    const onCallAccepted = ({ acceptedBy }) => {
+    const onCallAccepted = ({ callId }) => {
       setCallPending(false);
+      dispatch(setCallActive(callId));
       // Navigate to call screen as the CALLER (no incomingCall in redux, peer is set)
       navigate("/call/active", { replace: true });
     };
 
-    const onCallRejected = ({ rejectedBy }) => {
+    const onCallRejected = () => {
       setCallPending(false);
+      dispatch(endCall());
       alert("Call was declined.");
     };
 
     const onCallEnded = () => {
       setCallPending(false);
+      dispatch(endCall());
     };
 
     socket.on("call-accepted", onCallAccepted);
@@ -75,7 +81,7 @@ const ChatThread = () => {
       socket.off("call-rejected", onCallRejected);
       socket.off("call-ended", onCallEnded);
     };
-  }, [navigate]);
+  }, [dispatch, navigate, socket]);
 
   useEffect(() => {
   if (!currentMessages.length) return;
@@ -101,6 +107,7 @@ useEffect(() => {
 
   const initiateVideoCall = () => {
     if (!peer) return;
+    const callId = createCallId();
     // Store peer info in Redux so ActiveCall knows who the remote is
     dispatch(
       startCall({
@@ -109,9 +116,13 @@ useEffect(() => {
           avatarUrl: peer.avatarUrl,
           _id: peer._id,
         },
+        callId,
+        callType: "video",
+        callRole: "caller",
       }),
     );
     getSocket()?.emit("video-call-initiate", {
+      callId,
       to: peer._id,
       from: user._id,
       fromName: user.displayName,
@@ -122,6 +133,7 @@ useEffect(() => {
 
   const initiateVoiceCall = () => {
     if (!peer) return;
+    const callId = createCallId();
     dispatch(
       startCall({
         peer: {
@@ -129,9 +141,13 @@ useEffect(() => {
           avatarUrl: peer.avatarUrl,
           _id: peer._id,
         },
+        callId,
+        callType: "voice",
+        callRole: "caller",
       }),
     );
     getSocket()?.emit("voice-call-initiate", {
+      callId,
       to: peer._id,
       from: user._id,
       fromName: user.displayName,
@@ -169,8 +185,8 @@ useEffect(() => {
       }
     };
     loadMessages();
-    joinRoom(roomId);
-  }, [roomId, accessToken, dispatch]);
+    if (socket) joinRoom(roomId);
+  }, [roomId, accessToken, dispatch, socket]);
 
   useEffect(() => {
     scrollToBottom();

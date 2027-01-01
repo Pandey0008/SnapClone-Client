@@ -1,7 +1,6 @@
-import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../redux/hooks';
-import { setIncomingCall, clearIncomingCall } from '../../redux/slices/callSlice';
+import { clearIncomingCall, startCall } from '../../redux/slices/callSlice';
 import IncomingCallModal from './IncomingCallModal';
 import { getSocket } from '../../redux/socketHook';
 
@@ -26,8 +25,17 @@ const IncomingCallHandler = () => {
   const handleAccept = () => {
     getSocket()?.emit('call-accept', {
       to: incomingCall.from,
-      from: user._id
+      from: user._id,
+      callId: incomingCall.callId,
     });
+
+    dispatch(startCall({
+      peer: caller,
+      callId: incomingCall.callId,
+      callType: incomingCall.callType,
+      callRole: 'callee',
+      callStatus: 'active',
+    }));
 
     // BUG FIX: Do NOT clear incomingCall here — ActiveCall.jsx needs it to know who the remote peer is.
     // Just navigate. ActiveCall will clear it when the call ends.
@@ -37,7 +45,8 @@ const IncomingCallHandler = () => {
   const handleDecline = () => {
     getSocket()?.emit('call-reject', {
       to: incomingCall.from,
-      from: user._id
+      from: user._id,
+      callId: incomingCall.callId,
     });
     dispatch(clearIncomingCall());
   };

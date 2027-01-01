@@ -1,8 +1,10 @@
 // src/App.jsx
 import { useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from './redux/hooks';
 import { restoreCredentials } from './redux/slices/authSlice';
+import { restoreCallSession } from './redux/slices/callSlice';
+import { useSocket } from './redux/socketHook';
 
 // Screens
 import Login from './screens/auth/Login';
@@ -26,8 +28,23 @@ import BottomTabBar from './components/common/BottomTabBar';
 import IncomingCallHandler from './components/call/IncomingCallHandler';
 
 function AppContent() {
-  const { isAuthenticated, hydrated } = useAppSelector((state) => state.auth);
+  const { user, isAuthenticated, hydrated } = useAppSelector((state) => state.auth);
+  const { callSessionHydrated, callSessionRestored, callStatus } = useAppSelector((state) => state.call);
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const socket = useSocket(isAuthenticated ? user : null);
+
+  useEffect(() => {
+    if (
+      isAuthenticated &&
+      callSessionRestored &&
+      callStatus === 'active' &&
+      location.pathname !== '/call/active'
+    ) {
+      navigate('/call/active', { replace: true });
+    }
+  }, [callSessionRestored, callStatus, isAuthenticated, location.pathname, navigate]);
 
   const fromChat = location.state?.fromChat;
 
@@ -44,7 +61,7 @@ function AppContent() {
   !hideTabBarRoutes.some(route => location.pathname.startsWith(route));
 
   // Don't render until hydration is complete
-  if (!hydrated) {
+  if (!hydrated || !callSessionHydrated || (callSessionRestored && !socket)) {
     return <div className="min-h-screen bg-snap-dark" />;
   }
 
@@ -95,6 +112,7 @@ function App() {
   useEffect(() => {
     // Restore auth credentials from localStorage on app load
     dispatch(restoreCredentials());
+    dispatch(restoreCallSession());
   }, [dispatch]);
 
   return (

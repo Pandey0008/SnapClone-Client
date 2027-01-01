@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { io } from "socket.io-client";
 import { API_BASE_URL } from "../config/api";
 import { useAppDispatch } from "./hooks";
@@ -16,10 +16,22 @@ import { clearIncomingCall, setIncomingCall } from "../redux/slices/callSlice";
 import { addIncomingSnap } from "../redux/slices/snapSlice";
 
 let socketInstance = null;
+const socketSubscribers = new Set();
+
+const subscribeToSocket = (callback) => {
+  socketSubscribers.add(callback);
+  return () => socketSubscribers.delete(callback);
+};
+
+const getSocketSnapshot = () => socketInstance;
+
+const notifySocketSubscribers = () => {
+  socketSubscribers.forEach((callback) => callback());
+};
 
 export const useSocket = (user) => {
   const dispatch = useAppDispatch();
-  const socketRef = useRef(null);
+  const socket = useSyncExternalStore(subscribeToSocket, getSocketSnapshot, () => null);
 
   useEffect(() => {
     if (!user?._id) return;
@@ -30,7 +42,6 @@ export const useSocket = (user) => {
         reconnection: true,
         reconnectionDelay: 1000,
         reconnectionDelayMax: 5000,
-        reconnectionAttempts: 5,
       });
 
       socketInstance.on("online-users", (userIds) =>
@@ -53,18 +64,18 @@ export const useSocket = (user) => {
 
       socketInstance.on(
         "video-call-incoming",
-        ({ from, fromName, fromAvatar }) => {
+        ({ callId, from, fromName, fromAvatar, callType }) => {
           dispatch(
-            setIncomingCall({ from, fromName, fromAvatar, callType: "video" }),
+            setIncomingCall({ callId, from, fromName, fromAvatar, callType }),
           );
         },
       );
 
       socketInstance.on(
         "voice-call-incoming",
-        ({ from, fromName, fromAvatar }) => {
+        ({ callId, from, fromName, fromAvatar, callType }) => {
           dispatch(
-            setIncomingCall({ from, fromName, fromAvatar, callType: "voice" }),
+            setIncomingCall({ callId, from, fromName, fromAvatar, callType }),
           );
         },
       );
@@ -109,11 +120,11 @@ export const useSocket = (user) => {
       );
     }
 
-    socketRef.current = socketInstance;
+    notifySocketSubscribers();
     return () => {};
   }, [user?._id, dispatch]);
 
-  return socketRef.current;
+  return socket;
 };
 
 export const getSocket = () => socketInstance;

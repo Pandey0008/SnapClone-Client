@@ -12,14 +12,29 @@ const rtc = new RTCConnection();
 const ActiveCall = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const { isMuted, isCameraOff, duration, peer, incomingCall } = useAppSelector(state => state.call);
+  const {
+    isMuted,
+    isCameraOff,
+    duration,
+    peer,
+    incomingCall,
+    callId,
+    callRole,
+    callSessionRestored,
+  } = useAppSelector(state => state.call);
+  const { user } = useAppSelector(state => state.auth);
 
   const [callState, setCallState] = useState('connecting');
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
   const [error, setError] = useState(null);
+  const [isReconnecting, setIsReconnecting] = useState(false);
   const durationIntervalRef = useRef(null);
   const initializedRef = useRef(false);
+  const endedRef = useRef(false);
+  const recoveryIdRef = useRef(0);
+  const offererIdRef = useRef(null);
+  const recoveryTimerRef = useRef(null);
 
   // Snapshot remotePeer immediately into a ref — derived from Redux which gets cleared on endCall
   const remotePeerComputed = incomingCall
@@ -36,20 +51,21 @@ const ActiveCall = () => {
   const callStateRef = useRef(callState);
   useEffect(() => { callStateRef.current = callState; }, [callState]);
 
-  const isCallee = !!incomingCall;
+  const isCallee = callRole === 'callee' || (!callRole && !!incomingCall);
 
   // Stable handleEndCall that reads from refs, not stale closure values
   const handleEndCall = useRef(null);
   handleEndCall.current = (notifyRemote = true) => {
-    // Remove all call-related socket listeners immediately to prevent re-triggering
+    if (endedRef.current) return;
+    endedRef.current = true;
+
     const socket = getSocket();
-    socket?.off('call-ended');
-    socket?.off('offer');
-    socket?.off('answer');
-    socket?.off('ice-candidate');
 
     if (notifyRemote && remotePeerRef.current?._id) {
-      socket?.emit('call-end', { to: remotePeerRef.current._id });
+      socket?.emit('call-end', {
+        to: remotePeerRef.current._id,
+        callId,
+      });
     }
     rtc.endCall();
     dispatch(endCall());
@@ -61,23 +77,165 @@ const ActiveCall = () => {
     if (initializedRef.current) return;
     initializedRef.current = true;
 
-    if (!remotePeerRef.current?._id) {
+    if (!remotePeerRef.current?._id || !callId) {
       navigate('/chat', { replace: true });
       return;
     }
 
     const socket = getSocket();
+    if (!socket) {
+      navigate('/chat', { replace: true });
+      return;
+    }
 
-    // FIX: Always remove any stale listeners from a previous call before attaching new ones
-    socket?.off('offer');
-    socket?.off('answer');
-    socket?.off('ice-candidate');
-    socket?.off('call-ended');
+    let mediaReady = false;
+    let socketWasConnected = socket.connected;
+    let lastResumeSocketId = null;
+
+    const requestResume = () => {
+      if (!mediaReady || !socket.connected || lastResumeSocketId === socket.id) return;
+      lastResumeSocketId = socket.id;
+      setIsReconnecting(true);
+      socket.emit('call-resume', { callId });
+    };
+
+    const configurePeerConnection = () => {
+      if (!rtc.peerConnection) return;
+
+      rtc.peerConnection.ontrack = (event) => {
+        setRemoteStream(event.streams[0]);
+        setCallState('active');
+        setIsReconnecting(false);
+      };
+
+      rtc.peerConnection.onicecandidate = (event) => {
+        if (event.candidate && remotePeerRef.current?._id) {
+          socket.emit('ice-candidate', {
+            to: remotePeerRef.current._id,
+            candidate: event.candidate,
+            callId,
+          });
+        }
+      };
+
+      rtc.peerConnection.onconnectionstatechange = () => {
+        const connectionState = rtc.peerConnection?.connectionState;
+        if (connectionState === 'connected') {
+          clearTimeout(recoveryTimerRef.current);
+          setIsReconnecting(false);
+        } else if (connectionState === 'disconnected') {
+          setIsReconnecting(true);
+          clearTimeout(recoveryTimerRef.current);
+          recoveryTimerRef.current = setTimeout(() => {
+            lastResumeSocketId = null;
+            requestResume();
+          }, 3000);
+        } else if (connectionState === 'failed') {
+          clearTimeout(recoveryTimerRef.current);
+          setIsReconnecting(true);
+          lastResumeSocketId = null;
+          requestResume();
+        }
+      };
+    };
+
+    const matchesCall = (eventCallId) => !eventCallId || eventCallId === callId;
+
+    const onOffer = async ({ sdp, callId: eventCallId }) => {
+      if (!matchesCall(eventCallId) || !rtc.peerConnection) return;
+      try {
+        const answer = await rtc.createAnswer(sdp);
+        socket.emit('answer', {
+          to: remotePeerRef.current._id,
+          sdp: answer,
+          callId,
+        });
+      } catch (err) {
+        console.error('Failed to answer call offer:', err);
+        setError('Could not reconnect the call. Please end it and try again.');
+      }
+    };
+
+    const onAnswer = async ({ sdp, callId: eventCallId }) => {
+      if (!matchesCall(eventCallId) || !rtc.peerConnection) return;
+      try {
+        await rtc.addRemoteAnswer(sdp);
+      } catch (err) {
+        console.error('Failed to apply call answer:', err);
+        setError('Could not reconnect the call. Please end it and try again.');
+      }
+    };
+
+    const onIceCandidate = async ({ candidate, callId: eventCallId }) => {
+      if (matchesCall(eventCallId)) {
+        await rtc.addIceCandidate(candidate);
+      }
+    };
+
+    const onRecoveryPrepare = ({ callId: eventCallId, recoveryId, offererId }) => {
+      if (!matchesCall(eventCallId) || !mediaReady || recoveryId <= recoveryIdRef.current) return;
+
+      recoveryIdRef.current = recoveryId;
+      offererIdRef.current = offererId;
+      rtc.restartPeerConnection();
+      setRemoteStream(null);
+      setIsReconnecting(true);
+      configurePeerConnection();
+      socket.emit('call-recovery-ready', { callId, recoveryId });
+    };
+
+    const onRecoveryNegotiate = async ({ callId: eventCallId, recoveryId }) => {
+      if (
+        !matchesCall(eventCallId) ||
+        recoveryId !== recoveryIdRef.current ||
+        String(user?._id) !== String(offererIdRef.current)
+      ) {
+        return;
+      }
+
+      try {
+        const offer = await rtc.createOffer();
+        socket.emit('offer', {
+          to: remotePeerRef.current._id,
+          sdp: offer,
+          callId,
+        });
+      } catch (err) {
+        console.error('Failed to restart call negotiation:', err);
+        setError('Could not reconnect the call. Please end it and try again.');
+      }
+    };
+
+    const onCallEnded = ({ callId: eventCallId }) => {
+      if (matchesCall(eventCallId)) handleEndCall.current(false);
+    };
+
+    const onPeerDisconnected = ({ callId: eventCallId }) => {
+      if (matchesCall(eventCallId)) setIsReconnecting(true);
+    };
+
+    const onResumeRejected = ({ callId: eventCallId }) => {
+      if (matchesCall(eventCallId)) handleEndCall.current(false);
+    };
 
     const onSocketDisconnect = () => {
-      handleEndCall.current(false);
+      clearTimeout(recoveryTimerRef.current);
+      lastResumeSocketId = null;
+      setIsReconnecting(true);
     };
+
+    const onSocketConnect = () => {
+      if (socketWasConnected || callSessionRestored) requestResume();
+      socketWasConnected = true;
+    };
+
+    socket.on('call-ended', onCallEnded);
+    socket.on('call-peer-disconnected', onPeerDisconnected);
+    socket.on('call-recovery-prepare', onRecoveryPrepare);
+    socket.on('call-recovery-negotiate', onRecoveryNegotiate);
+    socket.on('call-resume-rejected', onResumeRejected);
     socket?.on('disconnect', onSocketDisconnect);
+    socket.on('connect', onSocketConnect);
 
     const initCall = async () => {
       try {
@@ -85,41 +243,29 @@ const ActiveCall = () => {
         setLocalStream(stream);
 
         rtc.initPeerConnection();
+        configurePeerConnection();
+        mediaReady = true;
+        socket.on('offer', onOffer);
+        socket.on('answer', onAnswer);
+        socket.on('ice-candidate', onIceCandidate);
 
-        rtc.peerConnection.ontrack = (event) => {
-          setRemoteStream(event.streams[0]);
-          setCallState('active');
-        };
-
-        rtc.peerConnection.onicecandidate = (event) => {
-          if (event.candidate && remotePeerRef.current?._id) {
-            socket?.emit('ice-candidate', { to: remotePeerRef.current._id, candidate: event.candidate });
-          }
-        };
-
-        if (isCallee) {
-          socket?.on('offer', async ({ sdp }) => {
-            const answer = await rtc.createAnswer(sdp);
-            socket.emit('answer', { to: remotePeerRef.current._id, sdp: answer });
-          });
-        } else {
-          const offer = await rtc.createOffer();
-          socket?.emit('offer', { to: remotePeerRef.current._id, sdp: offer });
-
-          socket?.on('answer', async ({ sdp }) => {
-            await rtc.addRemoteAnswer(sdp);
-          });
+        if (callSessionRestored) {
+          setIsReconnecting(true);
+          requestResume();
+          setError(null);
+          return;
         }
 
-        socket?.on('ice-candidate', async ({ candidate }) => {
-          await rtc.addIceCandidate(candidate);
-        });
-
-        // FIX: Use a named handler so it can be removed cleanly, and use ref for handleEndCall
-        // to avoid stale closure capturing old state
-        socket?.on('call-ended', () => {
-          handleEndCall.current(false);
-        });
+        if (isCallee) {
+          setCallState('connecting');
+        } else {
+          const offer = await rtc.createOffer();
+          socket.emit('offer', {
+            to: remotePeerRef.current._id,
+            sdp: offer,
+            callId,
+          });
+        }
 
         setError(null);
       } catch (err) {
@@ -137,11 +283,17 @@ const ActiveCall = () => {
     initCall();
 
     return () => {
-      socket?.off('offer');
-      socket?.off('answer');
-      socket?.off('ice-candidate');
-      socket?.off('call-ended');
+      clearTimeout(recoveryTimerRef.current);
+      socket?.off('offer', onOffer);
+      socket?.off('answer', onAnswer);
+      socket?.off('ice-candidate', onIceCandidate);
+      socket?.off('call-ended', onCallEnded);
+      socket?.off('call-peer-disconnected', onPeerDisconnected);
+      socket?.off('call-recovery-prepare', onRecoveryPrepare);
+      socket?.off('call-recovery-negotiate', onRecoveryNegotiate);
+      socket?.off('call-resume-rejected', onResumeRejected);
       socket?.off('disconnect', onSocketDisconnect);
+      socket?.off('connect', onSocketConnect);
       rtc.endCall();
     };
   }, []);
@@ -202,7 +354,7 @@ const ActiveCall = () => {
             />
           )}
           <h2 className="text-2xl font-bold mb-4">
-            Connecting to {remotePeerRef.current?.displayName}...
+            {isReconnecting ? 'Reconnecting to' : 'Connecting to'} {remotePeerRef.current?.displayName}...
           </h2>
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-snap-yellow mx-auto" />
           <p className="text-snap-white50 mt-4 text-sm">Waiting for the other person to connect</p>
@@ -221,6 +373,7 @@ const ActiveCall = () => {
     <VideoCallView
       localStream={localStream}
       remoteStream={remoteStream}
+      isReconnecting={isReconnecting}
       isMuted={isMuted}
       isCameraOff={isCameraOff}
       duration={duration}

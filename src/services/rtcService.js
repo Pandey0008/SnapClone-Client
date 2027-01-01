@@ -72,6 +72,14 @@ class RTCConnection {
     };
   }
 
+  restartPeerConnection() {
+    this.peerConnection?.close();
+    this.peerConnection = null;
+    this.remoteStream = null;
+    this.iceCandidates = [];
+    this.initPeerConnection();
+  }
+
   /**
    * Create SDP offer
    */
