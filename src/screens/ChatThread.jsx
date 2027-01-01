@@ -194,18 +194,28 @@ useEffect(() => {
 
   const handleSend = async (text, mediaUrl) => {
     if (!roomId || (!text?.trim() && !mediaUrl)) return;
+    const activeSocket = getSocket();
+    if (!activeSocket?.connected) {
+      throw new Error("You're offline. Reconnect and try sending again.");
+    }
+
+    setSending(true);
     try {
-      setSending(true);
-      const socket = getSocket();
-      if (socket) {
-        socket.emit("send-message", {
+      await new Promise((resolve, reject) => {
+        activeSocket.timeout(10000).emit("send-message", {
           roomId,
           text: text?.trim() || "",
           mediaUrl: mediaUrl || null,
+        }, (timeoutError, response) => {
+          if (timeoutError) {
+            reject(new Error("Message send timed out. Please try again."));
+          } else if (!response?.success) {
+            reject(new Error(response?.error || "Message could not be sent."));
+          } else {
+            resolve(response);
+          }
         });
-      }
-    } catch (err) {
-      console.error("Error sending message:", err);
+      });
     } finally {
       setSending(false);
     }
@@ -222,9 +232,12 @@ useEffect(() => {
   };
 
   return (
-    <div className="min-h-screen bg-snap-dark flex flex-col">
+    <div className="fixed inset-x-0 top-0 h-dvh overflow-hidden bg-snap-dark flex flex-col">
       {/* Header */}
-      <div className="bg-snap-darkMid border-b border-white/10 px-4 py-4 flex items-center justify-between sticky top-0 z-10">
+      <div
+        className="flex-shrink-0 bg-snap-darkMid border-b border-white/10 px-4 pb-3 flex items-center justify-between z-10"
+        style={{ paddingTop: 'max(env(safe-area-inset-top), 0.75rem)' }}
+      >
         <div className="flex items-center gap-4">
           <button onClick={() => navigate(-1)} className="text-2xl">
             ←
@@ -273,7 +286,7 @@ useEffect(() => {
       </div>
 
       {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-4 pb-24">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4">
         {loading ? (
           <div className="flex justify-center items-center h-full">
             <p className="text-snap-white50">Loading messages...</p>
