@@ -10,7 +10,8 @@ const SendSnap = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { accessToken } = useAppSelector((state) => state.auth);
-const { uri, type, fromChat, recipientId, roomId } = location.state || {};
+  const { uri, type, fromChat, recipientId, roomId } = location.state || {};
+  const canSendDirectly = fromChat && Boolean(recipientId);
 
   const [caption, setCaption] = useState('');
   const [step, setStep] = useState('preview');
@@ -44,14 +45,26 @@ const { uri, type, fromChat, recipientId, roomId } = location.state || {};
   };
 
   const handleSend = async () => {
-    const recipients = fromChat ? [recipientId] : selectedRecipients;
+    const recipients = canSendDirectly ? [recipientId] : selectedRecipients;
 
-if (!recipients.length || sending) return;
+    if (sending) return;
+    if (!accessToken) {
+      setError('Please sign in again before sending this snap.');
+      return;
+    }
+    if (!recipients.length) {
+      setError('Select at least one recipient to send this snap.');
+      setStep('recipients');
+      return;
+    }
+
     setSending(true);
+    setUploadProgress(0);
     setError('');
 
     try {
       const fetchRes = await fetch(uri);
+      if (!fetchRes.ok) throw new Error('Could not load the snap. Please retake it.');
       const blob = await fetchRes.blob();
       const file = new File(
         [blob],
@@ -70,8 +83,14 @@ if (!recipients.length || sending) return;
           if (e.lengthComputable) setUploadProgress(Math.round(e.loaded / e.total * 100));
         };
         xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText));
-          else reject(new Error(JSON.parse(xhr.responseText)?.error || 'Failed to send snap'));
+          let response;
+          try {
+            response = JSON.parse(xhr.responseText || '{}');
+          } catch {
+            response = {};
+          }
+          if (xhr.status >= 200 && xhr.status < 300) resolve(response);
+          else reject(new Error(response.error || 'Failed to send snap'));
         };
         xhr.onerror = () => reject(new Error('Network error'));
         xhr.open('POST', `${API_BASE_URL}/api/v1/snaps/send`);
@@ -106,11 +125,14 @@ if (!recipients.length || sending) return;
   // ── STEP 1: Preview ──
   if (step === 'preview') {
     return (
-      <div className="fixed inset-0 bg-black flex flex-col overflow-hidden">
+      <div className="fixed inset-x-0 top-0 h-dvh bg-black flex flex-col overflow-hidden">
 
         {/* Top bar — fixed, never pushed off screen */}
-        <div className="flex-shrink-0 flex items-center justify-between px-4 pt-10 pb-3 bg-black/70 z-10">
-          <button onClick={() => navigate('/camera')} className="p-2 bg-white/10 rounded-full">
+        <div
+          className="flex-shrink-0 flex items-center justify-between px-4 pb-3 bg-black/70 z-10"
+          style={{ paddingTop: 'max(env(safe-area-inset-top), 0.75rem)' }}
+        >
+          <button type="button" onClick={() => navigate('/camera')} className="min-h-12 min-w-12 p-2 bg-white/10 rounded-full touch-manipulation">
             <ChevronLeft size={28} />
           </button>
           <span className="text-white font-semibold text-lg">Preview</span>
@@ -129,20 +151,32 @@ if (!recipients.length || sending) return;
         </div>
 
         {/* Send button — fixed at bottom, always visible */}
-        <div className="flex-shrink-0 bg-snap-darkMid px-6 py-5 border-t border-white/10">
-          <button
-            onClick={() => {
-  if (fromChat) {
-    handleSend(); // direct send 🚀
-  } else {
-    setStep('recipients');
-  }
-}}
-            className="w-full bg-snap-yellow text-white font-bold text-lg rounded-full py-4 flex items-center justify-center gap-2 active:scale-95 transition"
-          >
-            <Send size={20} />
-            Send...
-          </button>
+        <div
+          className="flex-shrink-0 bg-snap-darkMid px-4 pt-4 border-t border-white/10"
+          style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}
+        >
+          {error && <p role="alert" className="mb-3 text-center text-sm text-red-400">{error}</p>}
+          {sending ? (
+            <div className="text-center">
+              <div className="w-full bg-white/10 rounded-full h-2 mb-3">
+                <div className="bg-snap-yellow h-2 rounded-full transition-all duration-300" style={{ width: `${uploadProgress}%` }} />
+              </div>
+              <p className="text-snap-white50 text-sm">Sending... {uploadProgress}%</p>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={sending}
+              onClick={canSendDirectly ? handleSend : () => {
+                setError('');
+                setStep('recipients');
+              }}
+              className="w-full min-h-14 bg-snap-yellow text-white font-bold text-lg rounded-full py-4 flex items-center justify-center gap-2 active:scale-95 transition touch-manipulation"
+            >
+              <Send size={20} />
+              {canSendDirectly ? 'Send Snap' : 'Choose recipients'}
+            </button>
+          )}
         </div>
       </div>
     );
@@ -150,11 +184,14 @@ if (!recipients.length || sending) return;
 
   // ── STEP 2: Pick recipients ──
   return (
-    <div className="fixed inset-0 bg-snap-dark flex flex-col overflow-hidden">
+    <div className="fixed inset-x-0 top-0 h-dvh bg-snap-dark flex flex-col overflow-hidden">
 
       {/* Header */}
-      <div className="flex-shrink-0 flex items-center gap-3 px-4 pt-12 pb-4 border-b border-white/10">
-        <button onClick={() => setStep('preview')} className="p-2">
+      <div
+        className="flex-shrink-0 flex items-center gap-3 px-4 pb-4 border-b border-white/10"
+        style={{ paddingTop: 'max(env(safe-area-inset-top), 0.75rem)' }}
+      >
+        <button type="button" onClick={() => setStep('preview')} className="min-h-12 min-w-12 p-2 touch-manipulation">
           <ChevronLeft size={28} />
         </button>
         <h2 className="text-xl font-bold flex-1">Send To</h2>
@@ -203,7 +240,10 @@ if (!recipients.length || sending) return;
       {error && <p className="text-red-400 text-center text-sm px-6 py-2 flex-shrink-0">{error}</p>}
 
       {/* Send button */}
-      <div className="flex-shrink-0 px-6 py-5 border-t border-white/10 bg-snap-darkMid">
+      <div
+        className="flex-shrink-0 px-4 pt-4 border-t border-white/10 bg-snap-darkMid"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}
+      >
         {sending ? (
           <div className="text-center">
             <div className="w-full bg-white/10 rounded-full h-2 mb-3">
@@ -213,9 +253,10 @@ if (!recipients.length || sending) return;
           </div>
         ) : (
           <button
+            type="button"
             onClick={handleSend}
             disabled={selectedRecipients.length === 0}
-            className={`w-full font-bold text-lg rounded-full py-4 flex items-center justify-center gap-2 transition ${
+            className={`w-full min-h-14 font-bold text-lg rounded-full py-4 flex items-center justify-center gap-2 transition touch-manipulation ${
               selectedRecipients.length > 0
                 ? 'bg-snap-yellow text-white active:scale-95'
                 : 'bg-white/10 text-white/30 cursor-not-allowed'
