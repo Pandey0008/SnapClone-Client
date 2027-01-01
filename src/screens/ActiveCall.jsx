@@ -94,6 +94,8 @@ const ActiveCall = () => {
       setIsFrontCamera(rtc.constraints.video.facingMode === 'user');
     } catch (err) {
       console.error('Unable to switch video-call camera:', err);
+      if (rtc.localStream) setLocalStream(rtc.localStream);
+      setIsFrontCamera(rtc.constraints.video.facingMode === 'user');
       setCameraSwitchError('Could not switch cameras. Check camera permissions and try again.');
     } finally {
       setIsSwitchingCamera(false);
