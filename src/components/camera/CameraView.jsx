@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 import Webcam from 'react-webcam';
 
-const CameraView = forwardRef(({ onCapture, filterKey }, ref) => {
+const CameraView = forwardRef(({ onCapture, filterKey, facingMode, onUserMedia, onUserMediaError }, ref) => {
   const handleCapture = () => {
     const screenshot = ref.current?.getScreenshot();
     if (screenshot) {
@@ -16,12 +16,14 @@ const CameraView = forwardRef(({ onCapture, filterKey }, ref) => {
         audio={false}
         screenshotFormat="image/jpeg"
         videoConstraints={{
-          facingMode: "environment",
+          facingMode: { exact: facingMode },
           width: 1280,
           height: 720,
         }}
+        onUserMedia={onUserMedia}
+        onUserMediaError={onUserMediaError}
         className="w-full h-full object-cover"
-        style={{ transform: 'scaleX(-1)' }}
+        style={{ transform: facingMode === 'user' ? 'scaleX(-1)' : 'none' }}
       />
 
       {/* Filter Overlay Placeholder */}

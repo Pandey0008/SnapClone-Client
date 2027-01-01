@@ -21,6 +21,13 @@ const { fromChat, roomId, recipientId } = location.state || {};
 
   const [isVideoMode, setIsVideoMode] = useState(false);
   const [isRecordingVideo, setIsRecordingVideo] = useState(false);
+  const [facingMode, setFacingMode] = useState('environment');
+  const [cameraError, setCameraError] = useState('');
+
+  const handleCameraError = (error) => {
+    console.error('Unable to access the selected camera:', error);
+    setCameraError('Unable to access the selected camera. Check camera permissions and try again.');
+  };
 
  const capturePhoto = useCallback(() => {
   const screenshot = webcamRef.current?.getScreenshot();
@@ -59,7 +66,15 @@ const { fromChat, roomId, recipientId } = location.state || {};
   return (
     <div className="relative w-full h-screen bg-black overflow-hidden">
       {/* Camera Feed */}
-      <CameraView ref={webcamRef} onCapture={capturePhoto} filterKey={activeFilter} />
+      <CameraView
+        key={facingMode}
+        ref={webcamRef}
+        onCapture={capturePhoto}
+        filterKey={activeFilter}
+        facingMode={facingMode}
+        onUserMedia={() => setCameraError('')}
+        onUserMediaError={handleCameraError}
+      />
 
       {/* Top Bar */}
       <div className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-6 pt-12">
@@ -79,10 +94,23 @@ const { fromChat, roomId, recipientId } = location.state || {};
             {isVideoMode ? "📸" : "🎥"}
           </button>
           
-          <button className="text-xl" onClick={() => alert("Camera flipped!")}>
+          <button
+            className="text-xl"
+            aria-label="Flip camera"
+            onClick={() => {
+              setCameraError('');
+              setFacingMode((current) => current === 'environment' ? 'user' : 'environment');
+            }}
+          >
             <RotateCw size={28} />
           </button>
         </div>
+
+        {cameraError && (
+          <div className="absolute top-24 left-1/2 -translate-x-1/2 z-30 w-[min(90%,24rem)] rounded-lg bg-black/75 px-4 py-3 text-center text-sm text-white">
+            {cameraError}
+          </div>
+        )}
 
         <div className="w-10 h-10 rounded-full overflow-hidden border-2 border-snap-yellow">
           <img 
