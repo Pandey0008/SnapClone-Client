@@ -9,6 +9,12 @@ import RTCConnection from '../services/rtcService';
 
 const rtc = new RTCConnection();
 
+const isMobileDevice = () => (
+  Boolean(navigator.userAgentData?.mobile) ||
+  /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+);
+
 const ActiveCall = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -31,6 +37,7 @@ const ActiveCall = () => {
   const [isReconnecting, setIsReconnecting] = useState(false);
   const [isSwitchingCamera, setIsSwitchingCamera] = useState(false);
   const [cameraSwitchError, setCameraSwitchError] = useState('');
+  const [canSwitchCamera] = useState(isMobileDevice);
   const [isFrontCamera, setIsFrontCamera] = useState(rtc.constraints.video.facingMode === 'user');
   const durationIntervalRef = useRef(null);
   const initializedRef = useRef(false);
@@ -396,6 +403,7 @@ const ActiveCall = () => {
       isReconnecting={isReconnecting}
       isMuted={isMuted}
       isCameraOff={isCameraOff}
+      canSwitchCamera={canSwitchCamera}
       isFrontCamera={isFrontCamera}
       isSwitchingCamera={isSwitchingCamera}
       cameraSwitchError={cameraSwitchError}

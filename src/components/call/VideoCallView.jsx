@@ -7,6 +7,7 @@ const VideoCallView = memo(({
   isReconnecting,
   isMuted,
   isCameraOff,
+  canSwitchCamera,
   isFrontCamera,
   isSwitchingCamera,
   cameraSwitchError,
@@ -95,15 +96,17 @@ const VideoCallView = memo(({
           {isCameraOff ? <VideoOff size={28} /> : <Video size={28} />}
         </button>
 
-        <button
-          onClick={onSwitchCamera}
-          disabled={isSwitchingCamera}
-          className="w-14 h-14 rounded-full bg-snap-darkMid flex items-center justify-center disabled:opacity-50"
-          aria-label="Switch camera"
-          title="Switch camera"
-        >
-          <RotateCw size={24} className={isSwitchingCamera ? 'animate-spin' : ''} />
-        </button>
+        {canSwitchCamera && (
+          <button
+            onClick={onSwitchCamera}
+            disabled={isSwitchingCamera}
+            className="w-14 h-14 rounded-full bg-snap-darkMid flex items-center justify-center disabled:opacity-50"
+            aria-label="Switch camera"
+            title="Switch camera"
+          >
+            <RotateCw size={24} className={isSwitchingCamera ? 'animate-spin' : ''} />
+          </button>
+        )}
 
         <button
           onClick={onEnd}
