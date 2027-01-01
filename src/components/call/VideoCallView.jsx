@@ -46,6 +46,7 @@ const VideoCallView = memo(({
           playsInline
           muted
           className="w-full h-full object-cover"
+          style={{ transform: 'scaleX(-1)' }}
         />
         {isCameraOff && (
           <div className="absolute inset-0 bg-black/80 flex items-center justify-center">
