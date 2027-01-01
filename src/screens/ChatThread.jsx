@@ -62,12 +62,18 @@ const ChatThread = () => {
       alert("Call was declined.");
     };
 
+    const onCallEnded = () => {
+      setCallPending(false);
+    };
+
     socket.on("call-accepted", onCallAccepted);
     socket.on("call-rejected", onCallRejected);
+    socket.on("call-ended", onCallEnded);
 
     return () => {
       socket.off("call-accepted", onCallAccepted);
       socket.off("call-rejected", onCallRejected);
+      socket.off("call-ended", onCallEnded);
     };
   }, [navigate]);
 

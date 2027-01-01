@@ -61,6 +61,11 @@ const ActiveCall = () => {
     if (initializedRef.current) return;
     initializedRef.current = true;
 
+    if (!remotePeerRef.current?._id) {
+      navigate('/chat', { replace: true });
+      return;
+    }
+
     const socket = getSocket();
 
     // FIX: Always remove any stale listeners from a previous call before attaching new ones
@@ -68,6 +73,11 @@ const ActiveCall = () => {
     socket?.off('answer');
     socket?.off('ice-candidate');
     socket?.off('call-ended');
+
+    const onSocketDisconnect = () => {
+      handleEndCall.current(false);
+    };
+    socket?.on('disconnect', onSocketDisconnect);
 
     const initCall = async () => {
       try {
@@ -131,6 +141,7 @@ const ActiveCall = () => {
       socket?.off('answer');
       socket?.off('ice-candidate');
       socket?.off('call-ended');
+      socket?.off('disconnect', onSocketDisconnect);
       rtc.endCall();
     };
   }, []);

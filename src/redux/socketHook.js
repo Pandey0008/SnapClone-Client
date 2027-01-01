@@ -12,7 +12,7 @@ import {
   addOnlineUser,
   removeOnlineUser,
 } from "../redux/slices/onlineSlice";
-import { setIncomingCall } from "../redux/slices/callSlice";
+import { clearIncomingCall, setIncomingCall } from "../redux/slices/callSlice";
 import { addIncomingSnap } from "../redux/slices/snapSlice";
 
 let socketInstance = null;
@@ -68,6 +68,10 @@ export const useSocket = (user) => {
           );
         },
       );
+
+      socketInstance.on("call-ended", () => {
+        dispatch(clearIncomingCall());
+      });
 
       socketInstance.on(
         "snap-received",
