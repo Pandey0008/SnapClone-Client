@@ -155,20 +155,72 @@ class RTCConnection {
 
     const currentVideoTrack = currentStream.getVideoTracks()[0];
     const nextFacingMode = this.constraints.video.facingMode === 'user' ? 'environment' : 'user';
+    const currentDeviceId = currentVideoTrack?.getSettings().deviceId;
+    const cameraConstraints = { ...this.constraints.video };
+    delete cameraConstraints.facingMode;
+    const findAlternateCamera = async () => {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoInputs = devices.filter((device) => (
+        device.kind === 'videoinput' &&
+        device.deviceId &&
+        device.deviceId !== currentDeviceId
+      ));
+      const preferredLabel = nextFacingMode === 'user'
+        ? /front|user|selfie/i
+        : /back|rear|environment/i;
+
+      return videoInputs.find((device) => preferredLabel.test(device.label)) || videoInputs[0];
+    };
     let nextVideoTrack;
 
     try {
-      const nextStream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          ...this.constraints.video,
-          facingMode: { exact: nextFacingMode }
-        }
-      });
+      let nextStream;
+      try {
+        nextStream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            ...cameraConstraints,
+            facingMode: { ideal: nextFacingMode }
+          }
+        });
+      } catch (error) {
+        if (error.name !== 'OverconstrainedError') throw error;
+
+        const alternateCamera = await findAlternateCamera();
+        if (!alternateCamera) throw error;
+        nextStream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            ...cameraConstraints,
+            deviceId: { exact: alternateCamera.deviceId }
+          }
+        });
+      }
+
       nextVideoTrack = nextStream.getVideoTracks()[0];
 
       if (!nextVideoTrack) {
         throw new Error('The selected camera did not provide a video track.');
+      }
+
+      if (currentDeviceId && nextVideoTrack.getSettings().deviceId === currentDeviceId) {
+        nextVideoTrack.stop();
+        nextVideoTrack = null;
+        const alternateCamera = await findAlternateCamera();
+        if (!alternateCamera) {
+          throw new Error('The browser selected the current camera instead of switching.');
+        }
+        nextStream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: {
+            ...cameraConstraints,
+            deviceId: { exact: alternateCamera.deviceId }
+          }
+        });
+        nextVideoTrack = nextStream.getVideoTracks()[0];
+        if (!nextVideoTrack) {
+          throw new Error('The selected camera did not provide a video track.');
+        }
       }
 
       if (this.localStream !== currentStream) {
