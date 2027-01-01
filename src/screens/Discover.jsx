@@ -160,14 +160,17 @@ const Discover = () => {
   };
 
   return (
-    <div className="min-h-screen bg-snap-dark pb-20">
+    <div className="h-full min-h-0 bg-snap-dark flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="sticky top-0 bg-snap-dark border-b border-white/10 z-10 px-6 py-5">
+      <div
+        className="flex-shrink-0 bg-snap-dark border-b border-white/10 z-10 px-6 pb-5"
+        style={{ paddingTop: 'max(env(safe-area-inset-top), 0.75rem)' }}
+      >
         <h1 className="text-4xl font-bold">Discover</h1>
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-white/10">
+      <div className="flex-shrink-0 flex border-b border-white/10">
         <button
           onClick={() => setActiveTab('search')}
           className={`flex-1 py-4 text-center font-medium transition ${activeTab === 'search' ? 'text-snap-yellow border-b-2 border-snap-yellow' : 'text-snap-white50'}`}
@@ -183,6 +186,10 @@ const Discover = () => {
         </button>
       </div>
 
+      <div
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+        style={{ paddingBottom: 'calc(4.25rem + env(safe-area-inset-bottom))' }}
+      >
       {/* Search Tab */}
       {activeTab === 'search' && (
         <div className="p-6">
@@ -302,6 +309,7 @@ const Discover = () => {
           )}
         </div>
       )}
+      </div>
     </div>
   );
 };

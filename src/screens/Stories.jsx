@@ -51,12 +51,21 @@ const Stories = () => {
     setViewerOpen(true);
   };
 
-  if (loading) return <LoadingSpinner fullScreen />;
+  if (loading) {
+    return (
+      <div className="h-full min-h-0 flex items-center justify-center bg-snap-dark">
+        <LoadingSpinner />
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen pb-20 bg-snap-dark">
+    <div className="h-full min-h-0 flex flex-col overflow-hidden bg-snap-dark">
       {/* Header */}
-      <div className="sticky top-0 z-10 px-5 pt-12 pb-5 bg-snap-dark/95 backdrop-blur-xl border-b border-snap-white06">
+      <div
+        className="flex-shrink-0 z-10 px-5 pb-5 bg-snap-dark/95 backdrop-blur-xl border-b border-snap-white06"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 2rem)' }}
+      >
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold font-display tracking-tight text-white">
             Stories
@@ -72,50 +81,55 @@ const Stories = () => {
       </div>
 
       {/* Story Circles */}
-      {groupedStories.length === 0 && !loading ? (
-        <EmptyState
-          icon={<Camera size={32} className="text-snap-yellow" />}
-          title="No stories yet"
-          subtitle="Share a moment with your friends"
-          onAction={() => navigate('/upload-story')}
-          actionLabel="Create Story"
-        />
-      ) : (
-        <div className="px-5 pt-6">
-          {/* Section label */}
-          <p className="pb-3 text-xs font-medium uppercase tracking-widest text-snap-white30">
-            Active Stories
-          </p>
+      <div
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+        style={{ paddingBottom: 'calc(4.25rem + env(safe-area-inset-bottom))' }}
+      >
+        {groupedStories.length === 0 && !loading ? (
+          <EmptyState
+            icon={<Camera size={32} className="text-snap-yellow" />}
+            title="No stories yet"
+            subtitle="Share a moment with your friends"
+            onAction={() => navigate('/upload-story')}
+            actionLabel="Create Story"
+          />
+        ) : (
+          <div className="px-5 pt-6">
+            {/* Section label */}
+            <p className="pb-3 text-xs font-medium uppercase tracking-widest text-snap-white30">
+              Active Stories
+            </p>
 
-          <div className="flex gap-5 overflow-x-auto pb-6 scrollbar-none [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {/* Your Story */}
-            <StoryCircle
-              user={user || { displayName: 'You', avatarUrl: null }}
-              hasStory={false}
-              allViewed={false}
-              isYourStory={true}
-              onPress={() => navigate('/upload-story')}
-            />
-
-            {/* Friend Stories */}
-            {groupedStories.map((storyGroup) => (
+            <div className="flex gap-5 overflow-x-auto pb-6 scrollbar-none [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {/* Your Story */}
               <StoryCircle
-                key={storyGroup.user._id}
-                user={{
-                  displayName: storyGroup.user.displayName,
-                  avatarUrl: storyGroup.user.avatarUrl,
-                }}
-                hasStory={true}
-                allViewed={
-                  storyGroup.stories?.every((story) => story.viewers?.includes(user?._id)) || false
-                }
-                isYourStory={false}
-                onPress={() => openStoryViewer(storyGroup)}
+                user={user || { displayName: 'You', avatarUrl: null }}
+                hasStory={false}
+                allViewed={false}
+                isYourStory={true}
+                onPress={() => navigate('/upload-story')}
               />
-            ))}
+
+              {/* Friend Stories */}
+              {groupedStories.map((storyGroup) => (
+                <StoryCircle
+                  key={storyGroup.user._id}
+                  user={{
+                    displayName: storyGroup.user.displayName,
+                    avatarUrl: storyGroup.user.avatarUrl,
+                  }}
+                  hasStory={true}
+                  allViewed={
+                    storyGroup.stories?.every((story) => story.viewers?.includes(user?._id)) || false
+                  }
+                  isYourStory={false}
+                  onPress={() => openStoryViewer(storyGroup)}
+                />
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Story Viewer Modal */}
       {viewerOpen && selectedUserStories && (

@@ -123,12 +123,19 @@ const Profile = () => {
 
   return (
 
-    <div className="min-h-screen bg-snap-dark pb-20">
+    <div className="h-full min-h-0 bg-snap-dark flex flex-col overflow-hidden">
 
+      <div
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+        style={{ paddingBottom: 'calc(4.25rem + env(safe-area-inset-bottom))' }}
+      >
 
       {/* HEADER */}
 
-      <div className="bg-snap-darkMid px-6 pt-12 pb-8">
+      <div
+        className="bg-snap-darkMid px-6 pb-8"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 2rem)' }}
+      >
 
 
         <div className="flex justify-between items-center mb-8">
@@ -372,6 +379,7 @@ const Profile = () => {
 
       </div>
 
+      </div>
 
       {/* EDIT PROFILE SHEET */}
 
@@ -379,7 +387,10 @@ const Profile = () => {
 
         <div className="fixed inset-0 bg-black/80 z-50 flex items-end">
 
-          <div className="bg-snap-darkMid w-full rounded-t-3xl p-6 max-h-[85vh] overflow-auto">
+          <div
+            className="bg-snap-darkMid w-full rounded-t-3xl p-6 max-h-[85dvh] overflow-auto"
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1.5rem)' }}
+          >
 
 
             <div className="flex justify-between items-center mb-6">

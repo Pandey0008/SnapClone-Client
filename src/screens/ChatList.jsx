@@ -74,20 +74,27 @@ const ChatList = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-snap-dark flex items-center justify-center">
+      <div className="h-full min-h-0 bg-snap-dark flex items-center justify-center">
         <LoadingSpinner />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-snap-dark pb-20">
+    <div className="h-full min-h-0 bg-snap-dark flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="sticky top-0 bg-snap-dark border-b border-white/10 z-10 px-4 py-4 flex items-center justify-between">
+      <div
+        className="flex-shrink-0 bg-snap-dark border-b border-white/10 z-10 px-4 pb-4 flex items-center justify-between"
+        style={{ paddingTop: 'max(env(safe-area-inset-top), 0.75rem)' }}
+      >
         <h1 className="text-3xl font-bold">Chats</h1>
         <Avatar uri={user?.avatarUrl} name={user?.displayName || 'You'} size={42} />
       </div>
 
+      <div
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain"
+        style={{ paddingBottom: 'calc(4.25rem + env(safe-area-inset-bottom))' }}
+      >
       {/* ── Snap Inbox ── */}
       {snapInbox.length > 0 && (
         <div className="px-4 pt-4 pb-2">
@@ -147,6 +154,7 @@ const ChatList = () => {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 };

@@ -47,10 +47,10 @@ function AppContent() {
   }, [callSessionRestored, callStatus, isAuthenticated, location.pathname, navigate]);
 
   const fromChat = location.state?.fromChat;
-  const isCameraScreen = location.pathname === '/camera';
 
   // Main tab routes where bottom bar should appear
   const mainTabRoutes = ['/camera', '/chat', '/stories', '/discover', '/profile'];
+  const useViewportFrame = mainTabRoutes.includes(location.pathname) || location.pathname.startsWith('/chat/');
 
   // Hide bottom bar on these screens
   const hideTabBarRoutes = ['/chat/', '/snap/', '/call/'];
@@ -63,11 +63,17 @@ function AppContent() {
 
   // Don't render until hydration is complete
   if (!hydrated || !callSessionHydrated || (callSessionRestored && !socket)) {
-    return <div className="min-h-screen bg-snap-dark" />;
+    return (
+      <div
+        className={`${useViewportFrame ? 'h-dvh overflow-hidden' : 'min-h-screen'} bg-snap-dark`}
+      />
+    );
   }
 
   return (
-    <div className={`relative ${isCameraScreen ? 'h-dvh overflow-hidden' : 'min-h-screen'} bg-snap-dark text-white`}>
+    <div
+      className={`relative ${useViewportFrame ? 'h-dvh overflow-hidden' : 'min-h-screen'} bg-snap-dark text-white`}
+    >
       {/* Global incoming call handler - shows modal across entire app */}
       <IncomingCallHandler />
 
