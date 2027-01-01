@@ -16,9 +16,9 @@ const CameraView = forwardRef(({ onCapture, filterKey, facingMode, onUserMedia, 
         audio={false}
         screenshotFormat="image/jpeg"
         videoConstraints={{
-          facingMode: { exact: facingMode },
-          width: 1280,
-          height: 720,
+          facingMode: { ideal: facingMode },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
         }}
         onUserMedia={onUserMedia}
         onUserMediaError={onUserMediaError}
